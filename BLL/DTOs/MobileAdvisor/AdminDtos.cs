@@ -11,6 +11,31 @@ public class ExpertApprovalDto
     /// Gets or sets approved, a value carried by this data transfer object.
     /// </summary>
     public bool Approved { get; set; }
+
+    /// <summary>
+    /// Gets or sets optional rejection reason recorded when rejecting an expert application.
+    /// </summary>
+    [MaxLength(1000)]
+    public string? RejectionReason { get; set; }
+}
+
+/// <summary>
+/// Transfers expert application details, CV metadata, and review audit fields for admin review.
+/// </summary>
+public class AdminExpertApplicationDto : ExpertDto
+{
+    public string Email { get; set; } = string.Empty;
+    public string? PhoneNumber { get; set; }
+    public bool IsUserActive { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public bool HasCv { get; set; }
+    public string? CvFileName { get; set; }
+    public string? CvContentType { get; set; }
+    public long? CvSizeBytes { get; set; }
+    public DateTime? CvUploadedAt { get; set; }
+    public string? RejectionReason { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewedByAdminId { get; set; }
 }
 
 /// <summary>

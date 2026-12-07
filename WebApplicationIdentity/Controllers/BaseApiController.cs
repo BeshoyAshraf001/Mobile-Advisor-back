@@ -75,4 +75,27 @@ public abstract class BaseApiController : ControllerBase, Microsoft.AspNetCore.M
         result.IsSuccess
             ? Ok(new { items = result.Data })
             : StatusCode(result.StatusCode, new { status = result.StatusCode, message = result.ErrorMessage });
+
+    /// <summary>
+    /// Maps a binary file service response into a downloadable or inline file response.
+    /// </summary>
+    protected IActionResult HandleFileResult(
+        ServiceResponse<(byte[] Bytes, string ContentType, string FileName)> result,
+        bool download = true
+    )
+    {
+        if (!result.IsSuccess)
+            return StatusCode(
+                result.StatusCode,
+                new { status = result.StatusCode, message = result.ErrorMessage }
+            );
+
+        if (download)
+            return File(result.Data.Bytes, result.Data.ContentType, result.Data.FileName);
+
+        var contentDisposition = new Microsoft.Net.Http.Headers.ContentDispositionHeaderValue("inline");
+        contentDisposition.SetHttpFileName(result.Data.FileName);
+        Response.Headers.ContentDisposition = contentDisposition.ToString();
+        return File(result.Data.Bytes, result.Data.ContentType);
+    }
 }

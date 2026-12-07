@@ -1,5 +1,6 @@
 using BLL;
 using BLL.Services.MobileAdvisor.ConsultationService;
+using BLL.Services.MobileAdvisor.ExpertService;
 using DAL;
 using DAL.Data;
 using Scalar.AspNetCore;
@@ -24,6 +25,7 @@ builder.Services.AddSignalR();
 builder.Services.AddDataAccess(builder.Configuration);
 builder.Services.AddBusinessLogic();
 builder.Services.AddSingleton<IConsultationAttachmentStorage, LocalConsultationAttachmentStorage>();
+builder.Services.AddSingleton<IExpertCvStorage, LocalExpertCvStorage>();
 builder.Services.Configure<BLL.DTOs.Payments.PaymobSettings>(
     builder.Configuration.GetSection(BLL.DTOs.Payments.PaymobSettings.SectionName)
 );

@@ -1,5 +1,6 @@
 using BLL.Common;
 using BLL.DTOs.MobileAdvisor;
+using BLL.Services.MobileAdvisor.ExpertService;
 using BLL.Validation;
 using DAL;
 using DAL.Data;
@@ -18,52 +19,140 @@ namespace BLL.Services.MobileAdvisor;
 /// </summary>
 public class AdminService(
     AppDbContext dbContext,
-    UserManager<AppUser> userManager
+    UserManager<AppUser> userManager,
+    IExpertCvStorage cvStorage
 ) : IAdminService
 {
+    private IQueryable<ExpertProfile> LoadExpertApplicationsQuery() =>
+        dbContext
+            .ExpertProfiles.Include(e => e.User)
+            .Include(e => e.ExpertSpecialties)
+                .ThenInclude(es => es.Specialty);
+
+    /// <summary>
+    /// Lists expert applications, optionally filtered by approval status.
+    /// </summary>
+    public async Task<ServiceResponse<List<AdminExpertApplicationDto>>> ListExpertApplicationsAsync(
+        string? status = null
+    )
+    {
+        var statusError = AdminValidation.ValidateExpertApprovalStatus(status, out var parsedStatus);
+        if (statusError is not null)
+            return statusError;
+
+        var query = LoadExpertApplicationsQuery();
+        if (parsedStatus.HasValue)
+        {
+            query = query.Where(e => e.ApprovalStatus == parsedStatus.Value);
+        }
+
+        var experts = await query.OrderByDescending(e => e.CreatedAt).ToListAsync();
+        return ServiceResponse<List<AdminExpertApplicationDto>>.Success(
+            experts.Select(MapToAdminApplicationDto).ToList()
+        );
+    }
+
     /// <summary>
     /// Returns pending Experts Async as part of the admin Service workflow.
     /// </summary>
-    public async Task<ServiceResponse<List<ExpertDto>>> GetPendingExpertsAsync()
-    {
-        var experts = await dbContext
-            .ExpertProfiles.Include(e => e.User)
-            .Include(e => e.ExpertSpecialties)
-                .ThenInclude(es => es.Specialty)
-            .Where(e => e.ApprovalStatus == ExpertApprovalStatus.Pending)
-            .ToListAsync();
+    public Task<ServiceResponse<List<AdminExpertApplicationDto>>> GetPendingExpertsAsync() =>
+        ListExpertApplicationsAsync(nameof(ExpertApprovalStatus.Pending));
 
-        return ServiceResponse<List<ExpertDto>>.Success(
-            experts.Select(ExpertService.MapToDto).ToList()
+    /// <summary>
+    /// Returns full details and CV metadata for one expert application.
+    /// </summary>
+    public async Task<ServiceResponse<AdminExpertApplicationDto>> GetExpertApplicationByIdAsync(
+        int expertId
+    )
+    {
+        var expert = await LoadExpertApplicationsQuery()
+            .FirstOrDefaultAsync(e => e.Id == expertId);
+
+        if (expert is null)
+            return ServiceResponse<AdminExpertApplicationDto>.Failure(
+                ServiceResponseStatusCodes.NotFound,
+                ServiceResponseMessages.ExpertNotFound
+            );
+
+        return ServiceResponse<AdminExpertApplicationDto>.Success(
+            MapToAdminApplicationDto(expert)
+        );
+    }
+
+    /// <summary>
+    /// Reads the stored CV file for an expert application so an admin can view or download it.
+    /// </summary>
+    public async Task<
+        ServiceResponse<(byte[] Bytes, string ContentType, string FileName)>
+    > GetExpertCvAsync(int expertId)
+    {
+        var expert = await dbContext.ExpertProfiles.FirstOrDefaultAsync(e => e.Id == expertId);
+        return await ExpertService.ReadCvAsync(
+            expert,
+            cvStorage,
+            ServiceResponseMessages.ExpertNotFound
         );
     }
 
     /// <summary>
     /// Executes the set Expert Approval Async operation for admin Service.
     /// </summary>
-    public async Task<ServiceResponse<ExpertDto>> SetExpertApprovalAsync(
+    public async Task<ServiceResponse<AdminExpertApplicationDto>> SetExpertApprovalAsync(
         int expertId,
-        bool approved
+        ExpertApprovalDto dto,
+        string? adminUserId = null
     )
     {
-        var expert = await dbContext
-            .ExpertProfiles.Include(e => e.User)
-            .Include(e => e.ExpertSpecialties)
-                .ThenInclude(es => es.Specialty)
+        var validationError = AdminValidation.ValidateExpertApprovalRequest(dto);
+        if (validationError is not null)
+            return validationError;
+
+        var expert = await LoadExpertApplicationsQuery()
             .FirstOrDefaultAsync(e => e.Id == expertId);
 
         if (expert is null)
-            return ServiceResponse<ExpertDto>.Failure(
+            return ServiceResponse<AdminExpertApplicationDto>.Failure(
                 ServiceResponseStatusCodes.NotFound,
                 ServiceResponseMessages.ExpertNotFound
             );
 
-        expert.ApprovalStatus = approved
+        expert.ApprovalStatus = dto.Approved
             ? ExpertApprovalStatus.Approved
             : ExpertApprovalStatus.Rejected;
+        expert.RejectionReason = dto.Approved
+            ? null
+            : string.IsNullOrWhiteSpace(dto.RejectionReason)
+                ? null
+                : dto.RejectionReason.Trim();
+        expert.ReviewedAt = DateTime.UtcNow;
+        expert.ReviewedByAdminId = adminUserId;
+
         await dbContext.SaveChangesAsync();
 
-        return ServiceResponse<ExpertDto>.Success(ExpertService.MapToDto(expert));
+        return ServiceResponse<AdminExpertApplicationDto>.Success(
+            MapToAdminApplicationDto(expert)
+        );
+    }
+
+    private static AdminExpertApplicationDto MapToAdminApplicationDto(ExpertProfile e)
+    {
+        var dto = new AdminExpertApplicationDto
+        {
+            Email = e.User.Email ?? string.Empty,
+            PhoneNumber = e.User.PhoneNumber,
+            IsUserActive = e.User.IsActive,
+            CreatedAt = e.CreatedAt,
+            HasCv = !string.IsNullOrWhiteSpace(e.CvStoragePath),
+            CvFileName = e.CvFileName,
+            CvContentType = e.CvContentType,
+            CvSizeBytes = e.CvSizeBytes,
+            CvUploadedAt = e.CvUploadedAt,
+            RejectionReason = e.RejectionReason,
+            ReviewedAt = e.ReviewedAt,
+            ReviewedByAdminId = e.ReviewedByAdminId,
+        };
+        ExpertService.PopulateBaseDto(e, dto);
+        return dto;
     }
 
     /// <summary>

@@ -54,4 +54,27 @@ public class ExpertsController(IExpertService expertService) : BaseApiController
         var result = await expertService.UpdateMyProfileAsync(userId, dto);
         return HandleResult(result);
     }
+    /// <summary>
+    /// Uploads or replaces the authenticated expert's CV document.
+    /// </summary>
+    [HttpPost("me/cv")]
+    [Authorize(Roles = AppRolesExtensions.Expert)]
+    [Consumes("multipart/form-data")]
+    public async Task<IActionResult> UploadMyCv([FromForm] UploadExpertCvDto dto)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var result = await expertService.UploadMyCvAsync(userId, dto.File);
+        return HandleResult(result);
+    }
+    /// <summary>
+    /// Views or downloads the authenticated expert's uploaded CV document.
+    /// </summary>
+    [HttpGet("me/cv")]
+    [Authorize(Roles = AppRolesExtensions.Expert)]
+    public async Task<IActionResult> GetMyCv([FromQuery] bool download = false)
+    {
+        if (!TryGetUserId(out var userId)) return Unauthorized();
+        var result = await expertService.GetMyCvAsync(userId);
+        return HandleFileResult(result, download);
+    }
 }

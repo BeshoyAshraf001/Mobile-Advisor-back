@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Http;
 
 namespace BLL.DTOs.MobileAdvisor;
 
@@ -157,4 +158,24 @@ public class SpecialtyDto
     /// Gets or sets description, a value carried by this data transfer object.
     /// </summary>
     public string Description { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Multipart upload payload for an expert CV document.
+/// </summary>
+public class UploadExpertCvDto
+{
+    [Required]
+    public IFormFile File { get; set; } = null!;
+}
+
+/// <summary>
+/// Metadata describing an expert's uploaded CV document.
+/// </summary>
+public class ExpertCvMetadataDto
+{
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public DateTime UploadedAt { get; set; }
 }
