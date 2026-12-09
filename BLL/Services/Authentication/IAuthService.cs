@@ -11,6 +11,10 @@ public interface IAuthService
 {
     Task<ServiceResponse<UserDto>> RegisterAsync(RegisterDto dto);
     Task<ServiceResponse<AuthResponseDto>> LoginAsync(LoginDto dto);
+    Task<ServiceResponse<AuthResponseDto>> GoogleLoginAsync(
+        GoogleLoginDto dto,
+        CancellationToken cancellationToken = default
+    );
     Task<ServiceResponse> LogoutAsync();
     Task<ServiceResponse> ChangePasswordAsync(string userId, ChangePasswordDto dto);
 }

@@ -30,6 +30,7 @@ builder.Services.Configure<BLL.DTOs.Payments.PaymobSettings>(
     builder.Configuration.GetSection(BLL.DTOs.Payments.PaymobSettings.SectionName)
 );
 builder.Services.AddJwtAuthentication(builder.Configuration);
+builder.Services.AddGoogleAuthConfiguration(builder.Configuration);
 builder.Services.AddPaymobConfiguration(builder.Configuration);
 
 // Browser access policy requested for the current integration setup; JWT authorization remains separate.

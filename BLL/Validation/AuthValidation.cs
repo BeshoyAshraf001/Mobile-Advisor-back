@@ -56,7 +56,7 @@ public static class AuthValidation
     /// <summary>
     /// Validates registration Role as part of the auth Validation workflow.
     /// </summary>
-    public static ServiceResponse<UserDto>? ValidateRegistrationRole(
+    public static ServiceResponse<T>? ValidateRegistrationRole<T>(
         string? roleName,
         out AppRoles targetRole
     )
@@ -74,10 +74,24 @@ public static class AuthValidation
         if (roleName.Equals(AppRolesExtensions.Customer, StringComparison.OrdinalIgnoreCase))
             return null;
 
-        return ServiceResponse<UserDto>.Failure(
+        return ServiceResponse<T>.Failure(
             ServiceResponseStatusCodes.BadRequest,
             ServiceResponseMessages.RoleMustBeCustomerOrExpert
         );
+    }
+
+    /// <summary>
+    /// Validates that an existing user account is active.
+    /// </summary>
+    public static ServiceResponse<T>? ValidateUserIsActive<T>(AppUser user)
+    {
+        if (!user.IsActive)
+            return ServiceResponse<T>.Failure(
+                ServiceResponseStatusCodes.Forbidden,
+                ServiceResponseMessages.ThisAccountHasBeenSuspended
+            );
+
+        return null;
     }
 
     public static ServiceResponse<T>? ValidateLoginUser<T>(AppUser? user)
@@ -88,13 +102,7 @@ public static class AuthValidation
                 ServiceResponseMessages.InvalidEmailOrPassword
             );
 
-        if (!user.IsActive)
-            return ServiceResponse<T>.Failure(
-                ServiceResponseStatusCodes.Forbidden,
-                ServiceResponseMessages.ThisAccountHasBeenSuspended
-            );
-
-        return null;
+        return ValidateUserIsActive<T>(user);
     }
 
     public static ServiceResponse<T>? ValidateSignInResult<T>(SignInResult signInResult)

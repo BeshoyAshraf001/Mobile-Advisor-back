@@ -32,6 +32,18 @@ public class AccountController(IAuthService authService, IUserService userServic
         return HandleResult(result);
     }
     /// <summary>
+    /// Authenticates or registers a user using a Google OpenID Connect ID token.
+    /// </summary>
+    [HttpPost("google")]
+    public async Task<IActionResult> GoogleLogin(
+        [FromBody] GoogleLoginDto dto,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await authService.GoogleLoginAsync(dto, cancellationToken);
+        return HandleResult(result);
+    }
+    /// <summary>
     /// Signs out the required application operation for account Controller.
     /// </summary>
     [HttpPost("logout")]

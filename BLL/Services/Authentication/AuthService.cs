@@ -21,9 +21,11 @@ public class AuthService(
     UserManager<AppUser> userManager,
     SignInManager<AppUser> signInManager,
     IJwtTokenGenerator jwtTokenGenerator,
-    AppDbContext dbContext
+    AppDbContext dbContext,
+    IGoogleTokenValidator googleTokenValidator
 ) : IAuthService
 {
+    private const string GoogleLoginProvider = "Google";
     /// <summary>
     /// Registers async as part of the auth Service workflow.
     /// </summary>
@@ -57,7 +59,7 @@ public class AuthService(
                 ServiceResponseMessages.FirstNameMustBe2100CharactersAndLastNameMustBe50CharactersOrFewer
             );
 
-        var roleError = AuthValidation.ValidateRegistrationRole(dto.Role, out var targetRole);
+        var roleError = AuthValidation.ValidateRegistrationRole<UserDto>(dto.Role, out var targetRole);
         if (roleError is not null)
             return roleError;
 
@@ -78,41 +80,11 @@ public class AuthService(
         }
 
         await userManager.AddToRoleAsync(user, targetRole.ToString());
-
-        if (targetRole == AppRoles.Expert)
-        {
-            var fullName = user.FullName;
-            dbContext.ExpertProfiles.Add(
-                new ExpertProfile
-                {
-                    UserId = user.Id,
-                    NameAr = fullName,
-                    NameEn = fullName,
-                    ApprovalStatus = ExpertApprovalStatus.Pending,
-                    IsAvailable = true,
-                    IsOnline = false,
-                    ConsultationPrice = 0m,
-                    Currency = "EGP",
-                }
-            );
-            await dbContext.SaveChangesAsync();
-        }
+        await CreateExpertProfileIfNeededAsync(user, targetRole);
 
         var roles = await userManager.GetRolesAsync(user!);
 
-        return ServiceResponse<UserDto>.Success(
-            new UserDto
-            {
-                Id = user.Id,
-                FirstName = user.FirstName,
-                LastName = user.LastName,
-                Name = user.FullName,
-                UserName = user.UserName ?? string.Empty,
-                Email = user.Email ?? string.Empty,
-                IsActive = user.IsActive,
-                Roles = roles,
-            }
-        );
+        return ServiceResponse<UserDto>.Success(MapUserDto(user, roles));
     }
 
     /// <summary>
@@ -154,26 +126,106 @@ public class AuthService(
                 await dbContext.SaveChangesAsync();
             }
         }
-        var (token, expiresAt) = await jwtTokenGenerator.GenerateTokenAsync(user!);
 
-        return ServiceResponse<AuthResponseDto>.Success(
-            new AuthResponseDto
-            {
-                Token = token,
-                ExpiresAt = expiresAt,
-                User = new UserDto
-                {
-                    Id = user!.Id,
-                    FirstName = user.FirstName,
-                    LastName = user.LastName,
-                    Name = user.FullName,
-                    UserName = user.UserName ?? string.Empty,
-                    Email = user.Email ?? string.Empty,
-                    IsActive = user.IsActive,
-                    Roles = roles,
-                },
-            }
+        return await BuildAuthResponseAsync(user!, roles);
+    }
+
+    /// <summary>
+    /// Authenticates an existing user or creates a new Identity user from a verified Google ID token.
+    /// </summary>
+    public async Task<ServiceResponse<AuthResponseDto>> GoogleLoginAsync(
+        GoogleLoginDto dto,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var tokenBlankError = AuthValidation.RequireNotBlank<AuthResponseDto>(
+            dto.IdToken,
+            ServiceResponseMessages.GoogleIdTokenIsRequired
         );
+        if (tokenBlankError is not null)
+            return tokenBlankError;
+
+        var roleError = AuthValidation.ValidateRegistrationRole<AuthResponseDto>(
+            dto.Role,
+            out var targetRole
+        );
+        if (roleError is not null)
+            return roleError;
+
+        var tokenResult = await googleTokenValidator.ValidateIdTokenAsync(
+            dto.IdToken.Trim(),
+            cancellationToken
+        );
+        if (!tokenResult.IsSuccess || tokenResult.Data is null)
+        {
+            return ServiceResponse<AuthResponseDto>.Failure(
+                tokenResult.StatusCode,
+                tokenResult.ErrorMessage ?? ServiceResponseMessages.InvalidGoogleIdToken
+            );
+        }
+
+        var payload = tokenResult.Data;
+        var user = await userManager.FindByLoginAsync(GoogleLoginProvider, payload.Subject);
+        var linkedByLogin = user is not null;
+        user ??= await userManager.FindByEmailAsync(payload.Email);
+
+        if (user is null)
+        {
+            user = new AppUser
+            {
+                UserName = payload.Email,
+                Email = payload.Email,
+                EmailConfirmed = true,
+                FirstName = payload.FirstName,
+                LastName = payload.LastName,
+                IsActive = true,
+            };
+
+            var createResult = await userManager.CreateAsync(user);
+            var createError = IdentityValidation.CheckResult<AuthResponseDto>(createResult);
+            if (createError is not null)
+                return createError;
+
+            var addRoleResult = await userManager.AddToRoleAsync(user, targetRole.ToString());
+            var addRoleError = IdentityValidation.CheckResult<AuthResponseDto>(addRoleResult);
+            if (addRoleError is not null)
+                return addRoleError;
+
+            await CreateExpertProfileIfNeededAsync(user, targetRole);
+        }
+        else
+        {
+            var activeError = AuthValidation.ValidateUserIsActive<AuthResponseDto>(user);
+            if (activeError is not null)
+                return activeError;
+
+            if (await userManager.IsLockedOutAsync(user))
+            {
+                return ServiceResponse<AuthResponseDto>.Failure(
+                    ServiceResponseStatusCodes.BadRequest,
+                    ServiceResponseMessages.AccountIsLockedOutDueToMultipleFailedLoginAttempts
+                );
+            }
+
+            if (!user.EmailConfirmed)
+            {
+                user.EmailConfirmed = true;
+                var updateResult = await userManager.UpdateAsync(user);
+                var updateError = IdentityValidation.CheckResult<AuthResponseDto>(updateResult);
+                if (updateError is not null)
+                    return updateError;
+            }
+        }
+
+        if (!linkedByLogin)
+        {
+            var linkError = await EnsureGoogleLoginLinkedAsync(user, payload.Subject);
+            if (linkError is not null)
+                return linkError;
+        }
+
+        var roles = await userManager.GetRolesAsync(user);
+        return await BuildAuthResponseAsync(user, roles);
     }
 
     /// <summary>
@@ -207,4 +259,78 @@ public class AuthService(
 
         return ServiceResponse.Success();
     }
+
+    private async Task CreateExpertProfileIfNeededAsync(AppUser user, AppRoles targetRole)
+    {
+        if (targetRole != AppRoles.Expert)
+            return;
+
+        var fullName = user.FullName;
+        dbContext.ExpertProfiles.Add(
+            new ExpertProfile
+            {
+                UserId = user.Id,
+                NameAr = fullName,
+                NameEn = fullName,
+                ApprovalStatus = ExpertApprovalStatus.Pending,
+                IsAvailable = true,
+                IsOnline = false,
+                ConsultationPrice = 0m,
+                Currency = "EGP",
+            }
+        );
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task<ServiceResponse<AuthResponseDto>?> EnsureGoogleLoginLinkedAsync(
+        AppUser user,
+        string googleSubject
+    )
+    {
+        var existingLogins = await userManager.GetLoginsAsync(user);
+        if (
+            existingLogins.Any(l =>
+                l.LoginProvider == GoogleLoginProvider && l.ProviderKey == googleSubject
+            )
+        )
+        {
+            return null;
+        }
+
+        var addLoginResult = await userManager.AddLoginAsync(
+            user,
+            new UserLoginInfo(GoogleLoginProvider, googleSubject, GoogleLoginProvider)
+        );
+        return IdentityValidation.CheckResult<AuthResponseDto>(addLoginResult);
+    }
+
+    private async Task<ServiceResponse<AuthResponseDto>> BuildAuthResponseAsync(
+        AppUser user,
+        IList<string> roles
+    )
+    {
+        var (token, expiresAt) = await jwtTokenGenerator.GenerateTokenAsync(user);
+
+        return ServiceResponse<AuthResponseDto>.Success(
+            new AuthResponseDto
+            {
+                Token = token,
+                ExpiresAt = expiresAt,
+                User = MapUserDto(user, roles),
+            }
+        );
+    }
+
+    private static UserDto MapUserDto(AppUser user, IList<string> roles) =>
+        new()
+        {
+            Id = user.Id,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            Name = user.FullName,
+            UserName = user.UserName ?? string.Empty,
+            Email = user.Email ?? string.Empty,
+            IsActive = user.IsActive,
+            Roles = roles,
+        };
 }

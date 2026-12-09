@@ -383,6 +383,32 @@ public static class ServiceResponseMessages
     /// </summary>
     public const string RejectionReasonCannotExceed1000Characters =
         "Rejection reason cannot exceed 1,000 characters.";
+
+    /// <summary>
+    /// Stable error message used when a Google ID token is missing.
+    /// </summary>
+    public const string GoogleIdTokenIsRequired = "Google ID token is required.";
+
+    /// <summary>
+    /// Stable error message used when Google authentication client settings are not configured.
+    /// </summary>
+    public const string GoogleAuthSettingsAreNotConfigured =
+        "Google authentication settings are not configured.";
+
+    /// <summary>
+    /// Stable error message used when Google ID token validation fails.
+    /// </summary>
+    public const string InvalidGoogleIdToken = "Invalid or expired Google ID token.";
+
+    /// <summary>
+    /// Stable error message used when the Google account email is not verified.
+    /// </summary>
+    public const string GoogleEmailIsNotVerified = "Google account email is not verified.";
+
+    /// <summary>
+    /// Stable error message used when Google's verification keys cannot be retrieved.
+    /// </summary>
+    public const string FailedToVerifyGoogleToken = "Failed to verify Google ID token.";
 }
 
 /// <summary>
