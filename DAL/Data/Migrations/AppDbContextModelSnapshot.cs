@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204223741_ResumePaymobCheckout";
+    public override string LastMigrationId => "20261207180000_AddExpertCvAndReviewMetadata";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -156,6 +156,24 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<string>("CvContentType")
+                    .HasMaxLength(150)
+                    .HasColumnType("nvarchar(150)");
+
+                b.Property<string>("CvFileName")
+                    .HasMaxLength(260)
+                    .HasColumnType("nvarchar(260)");
+
+                b.Property<long?>("CvSizeBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("CvStoragePath")
+                    .HasMaxLength(1024)
+                    .HasColumnType("nvarchar(1024)");
+
+                b.Property<DateTime?>("CvUploadedAt")
+                    .HasColumnType("datetime2");
+
                 b.Property<int>("ExperienceYears")
                     .HasColumnType("int");
 
@@ -175,6 +193,17 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<double>("Rating")
                     .HasColumnType("float");
+
+                b.Property<string>("RejectionReason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime?>("ReviewedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ReviewedByAdminId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
 
                 b.Property<string>("UserId")
                     .IsRequired()

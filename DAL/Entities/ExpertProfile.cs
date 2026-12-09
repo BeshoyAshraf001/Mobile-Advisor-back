@@ -23,6 +23,16 @@ public class ExpertProfile
     public int ConsultationCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    public string? CvFileName { get; set; }
+    public string? CvContentType { get; set; }
+    public long? CvSizeBytes { get; set; }
+    public string? CvStoragePath { get; set; }
+    public DateTime? CvUploadedAt { get; set; }
+
+    public string? RejectionReason { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? ReviewedByAdminId { get; set; }
+
     public ICollection<ExpertSpecialty> ExpertSpecialties { get; set; } =
         new List<ExpertSpecialty>();
     public ICollection<Consultation> Consultations { get; set; } = new List<Consultation>();

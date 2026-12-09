@@ -14,6 +14,15 @@ namespace WebApplicationIdentity.Controllers;
 public class AdminController(IAdminService adminService) : BaseApiController
 {
     /// <summary>
+    /// Lists expert applications, optionally filtered by approval status.
+    /// </summary>
+    [HttpGet("experts")]
+    public async Task<IActionResult> ListExperts([FromQuery] string? status = null)
+    {
+        var result = await adminService.ListExpertApplicationsAsync(status);
+        return HandleResult(result);
+    }
+    /// <summary>
     /// Executes the pending Experts operation for admin Controller.
     /// </summary>
     [HttpGet("experts/pending")]
@@ -23,12 +32,31 @@ public class AdminController(IAdminService adminService) : BaseApiController
         return HandleResult(result);
     }
     /// <summary>
-    /// Approves expert as part of the admin Controller workflow.
+    /// Returns full details and CV metadata for an expert application.
+    /// </summary>
+    [HttpGet("experts/{expertId:int}")]
+    public async Task<IActionResult> GetExpertApplication(int expertId)
+    {
+        var result = await adminService.GetExpertApplicationByIdAsync(expertId);
+        return HandleResult(result);
+    }
+    /// <summary>
+    /// Streams or downloads an expert applicant's CV document.
+    /// </summary>
+    [HttpGet("experts/{expertId:int}/cv")]
+    public async Task<IActionResult> GetExpertCv(int expertId, [FromQuery] bool download = false)
+    {
+        var result = await adminService.GetExpertCvAsync(expertId);
+        return HandleFileResult(result, download);
+    }
+    /// <summary>
+    /// Approves or rejects an expert application as part of the admin Controller workflow.
     /// </summary>
     [HttpPost("experts/{expertId:int}/approval")]
     public async Task<IActionResult> ApproveExpert(int expertId, [FromBody] ExpertApprovalDto dto)
     {
-        var result = await adminService.SetExpertApprovalAsync(expertId, dto.Approved);
+        var adminUserId = TryGetUserId(out var id) ? id : null;
+        var result = await adminService.SetExpertApprovalAsync(expertId, dto, adminUserId);
         return HandleResult(result);
     }
     /// <summary>

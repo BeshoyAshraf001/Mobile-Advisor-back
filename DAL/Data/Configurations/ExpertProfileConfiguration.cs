@@ -21,6 +21,11 @@ public class ExpertProfileConfiguration : IEntityTypeConfiguration<ExpertProfile
 
         builder.HasIndex(x => x.UserId).IsUnique();
         builder.Property(x => x.ConsultationPrice).HasPrecision(18, 2);
+        builder.Property(x => x.CvFileName).HasMaxLength(260);
+        builder.Property(x => x.CvContentType).HasMaxLength(150);
+        builder.Property(x => x.CvStoragePath).HasMaxLength(1024);
+        builder.Property(x => x.RejectionReason).HasMaxLength(1000);
+        builder.Property(x => x.ReviewedByAdminId).HasMaxLength(450);
         builder.ToTable(t =>
             t.HasCheckConstraint("CK_ExpertProfile_Price", "[ConsultationPrice] >= 0")
         );

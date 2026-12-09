@@ -346,6 +346,43 @@ public static class ServiceResponseMessages
     /// </summary>
     public const string PaymentMustBeConfirmedBeforeMessaging =
         "Chat is available after the payment is confirmed.";
+
+    /// <summary>
+    /// Stable error message used when an expert CV file is missing from the upload request.
+    /// </summary>
+    public const string CvFileIsRequired = "CV file is required.";
+
+    /// <summary>
+    /// Stable error message used when an uploaded expert CV has an unsupported format.
+    /// </summary>
+    public const string OnlyPdfDocAndDocxCvsAreAllowed =
+        "Only PDF, DOC, and DOCX CV files are allowed.";
+
+    /// <summary>
+    /// Stable error message used when an uploaded expert CV exceeds the size limit.
+    /// </summary>
+    public const string CvMustBe10MBOrLess = "CV file must be 10 MB or less.";
+
+    /// <summary>
+    /// Stable error message used when an expert profile does not have a CV attached.
+    /// </summary>
+    public const string CvNotFound = "Expert CV was not found.";
+
+    /// <summary>
+    /// Stable error message used when the stored CV file cannot be found on disk.
+    /// </summary>
+    public const string CvFileIsMissing = "CV file is missing.";
+
+    /// <summary>
+    /// Stable error message used when filtering expert applications with an invalid approval status.
+    /// </summary>
+    public const string InvalidExpertApprovalStatus = "Invalid expert approval status.";
+
+    /// <summary>
+    /// Stable error message used when an expert rejection reason exceeds the maximum length.
+    /// </summary>
+    public const string RejectionReasonCannotExceed1000Characters =
+        "Rejection reason cannot exceed 1,000 characters.";
 }
 
 /// <summary>

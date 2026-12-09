@@ -8,8 +8,19 @@ namespace BLL.Services.MobileAdvisor;
 /// </summary>
 public interface IAdminService
 {
-    Task<ServiceResponse<List<ExpertDto>>> GetPendingExpertsAsync();
-    Task<ServiceResponse<ExpertDto>> SetExpertApprovalAsync(int expertId, bool approved);
+    Task<ServiceResponse<List<AdminExpertApplicationDto>>> ListExpertApplicationsAsync(
+        string? status = null
+    );
+    Task<ServiceResponse<List<AdminExpertApplicationDto>>> GetPendingExpertsAsync();
+    Task<ServiceResponse<AdminExpertApplicationDto>> GetExpertApplicationByIdAsync(int expertId);
+    Task<ServiceResponse<(byte[] Bytes, string ContentType, string FileName)>> GetExpertCvAsync(
+        int expertId
+    );
+    Task<ServiceResponse<AdminExpertApplicationDto>> SetExpertApprovalAsync(
+        int expertId,
+        ExpertApprovalDto dto,
+        string? adminUserId = null
+    );
     Task<ServiceResponse> SetUserActiveStatusAsync(string userId, bool isActive);
     Task<ServiceResponse<List<SpecialtyDto>>> ListSpecialtiesAsync();
     Task<ServiceResponse<SpecialtyDto>> CreateSpecialtyAsync(UpsertSpecialtyDto dto);

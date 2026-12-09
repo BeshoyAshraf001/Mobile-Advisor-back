@@ -1,5 +1,6 @@
 using BLL.Common;
 using BLL.DTOs.MobileAdvisor;
+using Microsoft.AspNetCore.Http;
 
 namespace BLL.Services.MobileAdvisor;
 
@@ -17,5 +18,9 @@ public interface IExpertService
     Task<ServiceResponse<ExpertDto>> UpdateMyProfileAsync(
         string userId,
         UpdateExpertProfileDto dto
+    );
+    Task<ServiceResponse<ExpertCvMetadataDto>> UploadMyCvAsync(string userId, IFormFile file);
+    Task<ServiceResponse<(byte[] Bytes, string ContentType, string FileName)>> GetMyCvAsync(
+        string userId
     );
 }
